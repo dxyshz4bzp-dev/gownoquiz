@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Quiz Geograficzny</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  #map { height: 90vh; width: 100%; }
+  #info { padding: 10px; font-size: 18px; }
+  .message {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      padding: 10px 20px; background: rgba(0,0,0,0.7); color: white;
+      font-size: 16px; border-radius: 5px; opacity: 0;
+      transition: opacity 0.3s;
+  }
+  .show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="info">Kliknij w miejsce dla: <span id="current"></span></div>
+<div id="map"></div>
+<div id="message" class="message"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Kolory dla typów
+const colors = {
+    'polwysep': 'green',
+    'gory': 'red',
+    'wyzyna': 'orange',
+    'nizina': 'blue',
+    'pustynia': 'yellow',
+    'kotlina': 'purple',
+    'szczyt': 'pink'
+};
+
+// Lista wszystkich obiektów
+const objects = [
+    // Europa
+    {name: 'Kolski', typ: 'polwysep', lat: 67.5, lng: 34.0},
+    {name: 'Jutlandzki', typ: 'polwysep', lat: 56.0, lng: 9.5},
+    {name: 'Bretoński', typ: 'polwysep', lat: 48.4, lng: -3.5},
+    {name: 'Iberyjski', typ: 'polwysep', lat: 40.0, lng: -4.0},
+    {name: 'Peloponez', typ: 'polwysep', lat: 36.5, lng: 22.0},
+    {name: 'Krymski', typ: 'polwysep', lat: 45.0, lng: 34.0},
+    {name: 'Betyckie', typ: 'gory', lat: 37.0, lng: -3.0},
+    {name: 'Pireneje', typ: 'gory', lat: 42.5, lng: 1.5},
+    {name: 'Alpy', typ: 'gory', lat: 46.8, lng: 10.5},
+    {name: 'Apeniny', typ: 'gory', lat: 42.0, lng: 12.5},
+    {name: 'Dynarskie', typ: 'gory', lat: 43.0, lng: 17.0},
+    {name: 'Bałkany', typ: 'gory', lat: 43.0, lng: 21.0},
+    {name: 'Karpaty', typ: 'gory', lat: 48.0, lng: 21.0},
+    {name: 'Kaukaz', typ: 'gory', lat: 43.5, lng: 44.5},
+    {name: 'Skandynawskie', typ: 'gory', lat: 62.0, lng: 12.0},
+    {name: 'Ural', typ: 'gory', lat: 60.0, lng: 60.0},
+    {name: 'Kaledońskie', typ: 'gory', lat: 57.0, lng: -5.0},
+    {name: 'Harz', typ: 'gory', lat: 51.8, lng: 10.5},
+    {name: 'Masyw Centralny', typ: 'wyzyna', lat: 45.5, lng: 2.7},
+    {name: 'Wołyńska', typ: 'wyzyna', lat: 50.0, lng: 26.0},
+    {name: 'Lapońska', typ: 'wyzyna', lat: 68.0, lng: 22.0},
+    {name: 'Nadkaspijska', typ: 'nizina', lat: 38.9, lng: 51.4},
+    {name: 'Padańska', typ: 'nizina', lat: 45.0, lng: 10.0},
+    {name: 'Czarnomorska', typ: 'nizina', lat: 45.0, lng: 37.0},
+
+    // Afryka
+    {name: 'Atlas', typ: 'gory', lat: 32.5, lng: -4.5},
+    {name: 'Przylądkowe', typ: 'gory', lat: -33.0, lng: 18.0},
+    {name: 'Smocze', typ: 'gory', lat: -29.0, lng: 29.5},
+    {name: 'Abisyńska', typ: 'wyzyna', lat: 10.0, lng: 38.0},
+    {name: 'Wschodnioafrykańska', typ: 'wyzyna', lat: -1.5, lng: 35.0},
+    {name: 'Czadu', typ: 'kotlina', lat: 12.0, lng: 18.0},
+    {name: 'Konga', typ: 'kotlina', lat: -1.0, lng: 17.0},
+    {name: 'Sahara', typ: 'pustynia', lat: 23.4, lng: 13.0},
+    {name: 'Namib', typ: 'pustynia', lat: -23.0, lng: 15.0},
+    {name: 'Kalahari', typ: 'pustynia', lat: -24.0, lng: 22.0},
+    {name: 'Somalijski', typ: 'polwysep', lat: 2.0, lng: 45.0},
+    {name: 'Kilimandżaro', typ: 'szczyt', lat: -3.1, lng: 37.3},
+
+    // Azja
+    {name: 'Czukocki', typ: 'polwysep', lat: 66.0, lng: 170.0},
+    {name: 'Kamczatka', typ: 'polwysep', lat: 56.0, lng: 162.0},
+    {name: 'Malajski', typ: 'polwysep', lat: 3.0, lng: 101.0},
+    {name: 'Azja Mniejsza', typ: 'polwysep', lat: 39.0, lng: 35.0},
+    {name: 'Taurus', typ: 'gory', lat: 37.0, lng: 34.0},
+    {name: 'Kaukaz', typ: 'gory', lat: 43.5, lng: 44.5},
+    {name: 'Zagros', typ: 'gory', lat: 32.0, lng: 49.0},
+    {name: 'Tien-Szan', typ: 'gory', lat: 42.0, lng: 78.0},
+    {name: 'Kunlun', typ: 'gory', lat: 35.0, lng: 88.0},
+    {name: 'Himalaje', typ: 'gory', lat: 28.5, lng: 83.5},
+    {name: 'Jabłonowe', typ: 'gory', lat: 63.0, lng: 129.0},
+    {name: 'Czerskiego', typ: 'gory', lat: 62.0, lng: 138.0},
+    {name: 'Ural', typ: 'gory', lat: 60.0, lng: 60.0},
+    {name: 'Środkowosyberyjska', typ: 'wyzyna', lat: 60.0, lng: 105.0},
+    {name: 'Irańska', typ: 'wyzyna', lat: 32.0, lng: 53.0},
+    {name: 'Tybetańska', typ: 'wyzyna', lat: 32.0, lng: 85.0},
+    {name: 'Dekan', typ: 'wyzyna', lat: 15.0, lng: 75.0},
+    {name: 'Zachodniosyberyjska', typ: 'nizina', lat: 60.0, lng: 65.0},
+    {name: 'Mezopotamska', typ: 'nizina', lat: 33.0, lng: 44.0},
+    {name: 'Ar-Rab al-Chali', typ: 'pustynia', lat: 19.0, lng: 52.0},
+    {name: 'Kyzył-kum', typ: 'pustynia', lat: 41.0, lng: 64.0},
+    {name: 'Takla Makan', typ: 'pustynia', lat: 39.0, lng: 83.0},
+    {name: 'Gobi', typ: 'pustynia', lat: 42.5, lng: 105.0},
+
+    // Ameryka Północna
+    {name: 'Labrador', typ: 'polwysep', lat: 56.0, lng: -60.0},
+    {name: 'Floryda', typ: 'polwysep', lat: 27.5, lng: -81.5},
+    {name: 'Jukatan', typ: 'polwysep', lat: 20.5, lng: -89.5},
+    {name: 'Kalifornijski', typ: 'polwysep', lat: 36.5, lng: -121.5},
+    {name: 'Alaska', typ: 'polwysep', lat: 64.0, lng: -149.0},
+    {name: 'Appalachy', typ: 'gory', lat: 38.0, lng: -78.0},
+    {name: 'Kordyliery', typ: 'gory', lat: 45.0, lng: -115.0},
+    {name: 'Sierra Madre Zachodnia', typ: 'gory', lat: 25.0, lng: -104.0},
+    {name: 'Meksykańska', typ: 'wyzyna', lat: 23.0, lng: -102.0},
+    {name: 'Wielkie Równiny', typ: 'wyzyna', lat: 45.0, lng: -100.0},
+    {name: 'Zatokowa', typ: 'nizina', lat: 29.0, lng: -90.0},
+    {name: 'Atlantycka', typ: 'nizina', lat: 40.0, lng: -75.0},
+    {name: 'Hudsona', typ: 'nizina', lat: 60.0, lng: -80.0},
+
+    // Ameryka Południowa
+    {name: 'Andy', typ: 'gory', lat: -15.0, lng: -70.0},
+    {name: 'Gujańska', typ: 'wyzyna', lat: 4.0, lng: -58.0},
+    {name: 'Brazylijska', typ: 'wyzyna', lat: -10.0, lng: -52.0},
+    {name: 'Patagońska', typ: 'wyzyna', lat: -45.0, lng: -68.0},
+    {name: 'Amazonki', typ: 'nizina', lat: -3.0, lng: -60.0},
+    {name: 'Orinoko', typ: 'nizina', lat: 6.0, lng: -65.0},
+    {name: 'La Platy', typ: 'nizina', lat: -34.0, lng: -60.0},
+    {name: 'Atacama', typ: 'pustynia', lat: -23.0, lng: -69.0},
+
+    // Australia i Oceania
+    {name: 'Ziemia Arnhema', typ: 'polwysep', lat: -12.0, lng: 134.0},
+    {name: 'Jork', typ: 'polwysep', lat: -15.0, lng: 144.0},
+    {name: 'Wielkie Góry Wododziałowe', typ: 'gory', lat: -30.0, lng: 152.0},
+    {name: 'Kimberley', typ: 'wyzyna', lat: -16.0, lng: 123.0},
+    {name: 'Barkley', typ: 'wyzyna', lat: -20.0, lng: 136.0},
+    {name: 'Wielki Basen Artezyjski', typ: 'nizina', lat: -25.0, lng: 135.0},
+    {name: 'Wielka Pustynia Piaszczysta', typ: 'pustynia', lat: -25.0, lng: 133.0},
+    {name: 'Wielka Pustynia Wiktorii', typ: 'pustynia', lat: -28.0, lng: 135.0},
+    {name: 'Gibsona', typ: 'pustynia', lat: -24.0, lng: 133.0}
+];
+
+// Quiz zmienne
+let remainingObjects = [...objects];
+let currentIndex = 0;
+let score = 0;
+let attempts = 0;
+
+// Aktualny obiekt
+function nextObject() {
+    if(currentIndex >= remainingObjects.length){
+        alert('Koniec quizu! Twój wynik: ' + score + '/' + objects.length);
+        currentIndex = 0;
+        score = 0;
+        remainingObjects = [...objects];
+    }
+    // Wyświetlamy kategorię + nazwę obiektu
+    document.getElementById('current').textContent =
+        remainingObjects[currentIndex].typ + ' ' + remainingObjects[currentIndex].name;
+    attempts = 0;
+}
+
+// Mapa
+const map = L.map('map').setView([20,0],2);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+    attribution:'© OpenStreetMap contributors'
+}).addTo(map);
+
+// Wiadomość
+function showMessage(msg) {
+    const m = document.getElementById('message');
+    m.textContent = msg;
+    m.classList.add('show');
+    setTimeout(()=>m.classList.remove('show'),1500);
+}
+
+// Dodaj markery
+objects.forEach(obj=>{
+    const marker = L.circleMarker([obj.lat,obj.lng],{
+        radius:8,
+        color: colors[obj.typ],
+        fillOpacity:0.8
+    }).addTo(map);
+
+    marker.on('click',()=>{
+        if(obj===remainingObjects[currentIndex]){
+            score++;
+            showMessage('Poprawnie!');
+            currentIndex++;
+            nextObject();
+        } else {
+            attempts++;
+            if(attempts>=3){
+                showMessage('Nie udało się, poprawna lokalizacja: ' + remainingObjects[currentIndex].name);
+                currentIndex++;
+                nextObject();
+            } else {
+                showMessage('Źle, spróbuj ponownie');
+            }
+        }
+    });
+});
+
+// Start quizu
+nextObject();
+
+</script>
+</body>
+</html>
